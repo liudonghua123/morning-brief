@@ -2,6 +2,9 @@
 
 > 一个跨平台 Flutter 应用：每天早上定时把「今天天气 + 日程安排 + 离家注意事项」合成一次播报，准时推送并朗读。
 
+[![Deploy Web to GitHub Pages](https://github.com/liudonghua123/morning-brief/actions/workflows/gh-pages.yml/badge.svg)](https://github.com/liudonghua123/morning-brief/actions/workflows/gh-pages.yml)
+[![Release](https://github.com/liudonghua123/morning-brief/actions/workflows/release.yml/badge.svg)](https://github.com/liudonghua123/morning-brief/actions/workflows/release.yml)
+
 [English](./README.md) | 简体中文
 
 ## 功能
@@ -47,6 +50,13 @@
 设置页包含主题、语言、导航栏位置、播报时间、离家提醒与语音选项：
 
 ![设置页](docs/screenshots/settings-dark.png)
+
+## 在线体验与 CI/CD
+
+- **Web 在线版：** <https://liudonghua123.github.io/morning-brief/> — 每次推送到 `main` 后自动构建并部署。
+- **Release：** <https://github.com/liudonghua123/morning-brief/releases> — 每次推送 `v*` tag 后自动创建并上传安装包。
+
+`.github/workflows/gh-pages.yml` 使用正确的 base href 构建 Web 包并发布到 `gh-pages` 分支。`.github/workflows/release.yml` 并行构建 Android、Web、Linux、Windows、macOS 与 iOS（Flutter 3.50.0），再把所有产物上传到 GitHub Release。iOS 产物未签名（仓库不存放签名凭据），需在本地签名后才能安装到设备。
 
 ## 架构
 

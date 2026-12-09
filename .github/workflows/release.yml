@@ -1,0 +1,270 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.50.0'
+
+jobs:
+  android:
+    name: Android (APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK platform 37
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0"
+
+      # The repository uses a China mirror for local builds; use the official
+      # distribution on GitHub-hosted runners where it is directly reachable.
+      - name: Use official Gradle distribution
+        run: sed -i 's|mirrors.cloud.tencent.com/gradle/|services.gradle.org/distributions/|' android/gradle/wrapper/gradle-wrapper.properties
+
+      - run: flutter pub get
+
+      - name: Build release APK
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          flutter build apk --release \
+            --build-name "$VERSION" \
+            --build-number "$GITHUB_RUN_NUMBER"
+
+      - name: Stage artifact
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "dist/MorningBrief-${GITHUB_REF_NAME}-android.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-android
+          path: dist/*
+          if-no-files-found: error
+
+  web:
+    name: Web (ZIP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build release web bundle
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          flutter config --enable-web
+          flutter build web --release \
+            --base-href=./ \
+            --build-name "$VERSION" \
+            --build-number "$GITHUB_RUN_NUMBER"
+
+      - name: Stage artifact
+        run: |
+          mkdir -p dist
+          cd build/web
+          zip -qr ../../dist/MorningBrief-${GITHUB_REF_NAME}-web.zip .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-web
+          path: dist/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux (tar.gz)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build libgtk-3-dev libblkid-dev liblzma-dev pkg-config
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build Linux bundle
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          flutter build linux --release \
+            --build-name "$VERSION" \
+            --build-number "$GITHUB_RUN_NUMBER"
+
+      - name: Stage artifact
+        run: |
+          mkdir -p dist
+          tar -czf "dist/MorningBrief-${GITHUB_REF_NAME}-linux-x64.tar.gz" \
+            -C build/linux/x64/release/bundle .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows (ZIP)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build Windows bundle
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          flutter build windows --release `
+            --build-name $version `
+            --build-number ${{ github.run_number }}
+
+      - name: Stage artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path build/windows/x64/runner/Release/* `
+            -DestinationPath "dist/MorningBrief-${{ github.ref_name }}-windows-x64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    name: macOS (ZIP)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build macOS app
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          flutter build macos --release \
+            --build-name "$VERSION" \
+            --build-number "$GITHUB_RUN_NUMBER"
+
+      - name: Stage artifact
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/macos/Build/Products/Release/morning_brief.app \
+            "dist/MorningBrief-${GITHUB_REF_NAME}-macos.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos
+          path: dist/*
+          if-no-files-found: error
+
+  ios:
+    name: iOS (unsigned APP)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - run: flutter pub get
+
+      # An unsigned .app is produced for inspection only; creating an installable
+      # .ipa requires signing credentials that are intentionally not stored here.
+      - name: Build iOS app without codesigning
+        id: ios_build
+        continue-on-error: true
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          flutter build ios --release --no-codesign \
+            --build-name "$VERSION" \
+            --build-number "$GITHUB_RUN_NUMBER"
+
+      - name: Stage artifact
+        if: steps.ios_build.outcome == 'success'
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/ios/iphoneos/Runner.app \
+            "dist/MorningBrief-${GITHUB_REF_NAME}-ios-unsigned.zip"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.ios_build.outcome == 'success'
+        with:
+          name: dist-ios
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [android, web, linux, windows, macos, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh dist/
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          body: |
+            Cross-platform builds for ${{ github.ref_name }}.
+
+            - **Android** — signed with the default debug key, directly installable.
+            - **iOS** — unsigned `.app` archive for inspection; signing is required to install.
+            - **macOS / Windows / Linux** — portable bundles; unpack and run.
+            - **Web** — unzip and serve from any static host.

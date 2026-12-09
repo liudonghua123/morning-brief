@@ -2,6 +2,9 @@
 
 > A cross-platform Flutter app that delivers a single morning briefing: today's weather, your agenda, and a leaving-home checklist — on schedule, spoken aloud.
 
+[![Deploy Web to GitHub Pages](https://github.com/liudonghua123/morning-brief/actions/workflows/gh-pages.yml/badge.svg)](https://github.com/liudonghua123/morning-brief/actions/workflows/gh-pages.yml)
+[![Release](https://github.com/liudonghua123/morning-brief/actions/workflows/release.yml/badge.svg)](https://github.com/liudonghua123/morning-brief/actions/workflows/release.yml)
+
 [简体中文](./README.zh_CN.md) | English
 
 ## Features
@@ -47,6 +50,13 @@ Captured from the Web build at 1440 × 1000 with live Open-Meteo data.
 Settings — theme, language, navigation position, briefing time, reminder and speech options:
 
 ![Settings screen](docs/screenshots/settings-dark.png)
+
+## Live demo and CI/CD
+
+- **Web demo:** <https://liudonghua123.github.io/morning-brief/> — built and deployed from every push to `main`.
+- **Releases:** <https://github.com/liudonghua123/morning-brief/releases> — created on every `v*` tag push.
+
+`.github/workflows/gh-pages.yml` builds the Web bundle with the correct base href and publishes it to the `gh-pages` branch. `.github/workflows/release.yml` builds Android, Web, Linux, Windows, macOS and iOS in parallel (Flutter 3.50.0), then attaches all artifacts to the GitHub Release. The iOS archive is unsigned because no signing credentials are stored in the repository; sign it locally to install on a device.
 
 ## Architecture
 
