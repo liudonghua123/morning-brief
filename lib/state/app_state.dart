@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
 import '../core/platform_capabilities.dart';
 import '../l10n/app_strings.dart';
+import '../models/app_release.dart';
 import '../models/app_settings.dart';
 import '../models/briefing.dart';
 import '../models/checklist_item.dart';
@@ -17,7 +19,9 @@ import '../services/mini_window_service.dart';
 import '../services/notification_service.dart';
 import '../services/speech_service.dart';
 import '../services/storage_service.dart';
+import '../services/update_service.dart';
 import '../services/weather_service.dart';
+import '../services/wifi_presence_service.dart';
 
 /// Load state of the weather fetch.
 enum WeatherStatus { idle, loading, ready, error }
@@ -37,6 +41,8 @@ class AppState extends ChangeNotifier {
     HomeWidgetService? homeWidgetService,
     MiniWindowService? miniWindowService,
     BriefingComposer? composer,
+    UpdateService? updateService,
+    WifiPresenceService? wifiPresenceService,
   }) : _weatherService = weatherService ?? WeatherService(),
        _locationService = locationService ?? LocationService(),
        _notificationService =
@@ -47,11 +53,15 @@ class AppState extends ChangeNotifier {
        _miniWindowService =
            miniWindowService ?? MiniWindowService(capabilities),
        _composer = composer ?? const BriefingComposer(),
+       _updateService = updateService ?? UpdateService(storage, capabilities),
+       _wifiPresenceService = wifiPresenceService ?? WifiPresenceService(),
        _settings = storage.loadSettings(),
        _schedules = storage.loadSchedules(),
        _checklist = storage.loadChecklist(),
        _weather = storage.loadWeather(),
-       _checklistDone = storage.loadChecklistDone();
+       _checklistDone = storage.loadChecklistDone() {
+    _updateService.onChanged = notifyListeners;
+  }
 
   final StorageService storage;
   final PlatformCapabilities capabilities;
@@ -63,6 +73,8 @@ class AppState extends ChangeNotifier {
   final HomeWidgetService _homeWidgetService;
   final MiniWindowService _miniWindowService;
   final BriefingComposer _composer;
+  final UpdateService _updateService;
+  final WifiPresenceService _wifiPresenceService;
 
   AppSettings _settings;
   List<ScheduleItem> _schedules;
@@ -93,6 +105,14 @@ class AppState extends ChangeNotifier {
   SpeechService get speech => _speechService;
   MiniWindowService get miniWindow => _miniWindowService;
   NotificationService get notifications => _notificationService;
+  UpdateService get updates => _updateService;
+  WifiPresenceService get wifiPresence => _wifiPresenceService;
+  AppRelease? get latestRelease => _updateService.latest;
+  UpdateStatus get updateStatus => _updateService.status;
+  String get updateError => _updateService.error;
+  bool get updateAvailable => _updateService.hasUpdate;
+  int get updateReceived => _updateService.received;
+  int get updateTotal => _updateService.total;
   int get requestedTab => _requestedTab;
 
   /// Today as a date-only value, used as the briefing key.
@@ -163,6 +183,8 @@ class AppState extends ChangeNotifier {
     await _notificationService.initialize();
     await _homeWidgetService.initialize();
     _miniWindowService.initialize();
+    _updateService.initialize();
+    _configureWifiPresence();
 
     _notificationService.onTap = (payload) {
       if (payload == 'brief' || payload == 'leave') {
@@ -187,7 +209,32 @@ class AppState extends ChangeNotifier {
 
     await _syncNotifications();
     _startTicker();
+    if (_settings.autoCheckUpdates) {
+      unawaited(checkForUpdates(silent: true));
+    }
     notifyListeners();
+  }
+
+  void _configureWifiPresence() {
+    final wifiEnabled =
+        _settings.leaveReminderEnabled &&
+        _settings.leaveMode == LeaveMode.wifiDisconnect &&
+        _settings.homeWifiSsid.isNotEmpty;
+    _wifiPresenceService.onLeaveHome = _onWifiLeave;
+    _wifiPresenceService.onReturnHome = notifyListeners;
+    _wifiPresenceService.configure(
+      enabled: wifiEnabled,
+      homeSsid: _settings.homeWifiSsid,
+    );
+    unawaited(_wifiPresenceService.start());
+  }
+
+  Future<void> _onWifiLeave() async {
+    if (!_settings.leaveReminderEnabled ||
+        _settings.leaveMode != LeaveMode.wifiDisconnect) {
+      return;
+    }
+    await sendLeaveReminder();
   }
 
   void _startTicker() {
@@ -217,6 +264,8 @@ class AppState extends ChangeNotifier {
     _speechService.dispose();
     _miniWindowService.dispose();
     _weatherService.dispose();
+    _updateService.dispose();
+    unawaited(_wifiPresenceService.dispose());
     super.dispose();
   }
 
@@ -285,9 +334,16 @@ class AppState extends ChangeNotifier {
         previous.briefMinute != next.briefMinute ||
         previous.briefDays != next.briefDays ||
         previous.leaveReminderEnabled != next.leaveReminderEnabled ||
+        previous.leaveMode != next.leaveMode ||
         previous.leaveMinutesAfterBrief != next.leaveMinutesAfterBrief ||
         previous.notificationEnabled != next.notificationEnabled) {
       await _syncNotifications();
+    }
+
+    if (previous.leaveReminderEnabled != next.leaveReminderEnabled ||
+        previous.leaveMode != next.leaveMode ||
+        previous.homeWifiSsid != next.homeWifiSsid) {
+      _configureWifiPresence();
     }
 
     _rebuildDerived();
@@ -514,7 +570,8 @@ class AppState extends ChangeNotifier {
       );
     }
 
-    if (_settings.leaveReminderEnabled) {
+    if (_settings.leaveReminderEnabled &&
+        _settings.leaveMode == LeaveMode.afterBrief) {
       final total =
           _settings.briefMinuteOfDay + _settings.leaveMinutesAfterBrief;
       final leaveHour = (total ~/ 60) % 24;
@@ -554,6 +611,63 @@ class AppState extends ChangeNotifier {
     if (granted) await _syncNotifications();
     notifyListeners();
     return granted;
+  }
+
+  // --- updates -----------------------------------------------------------
+
+  /// Query GitHub for the latest release. [silent] skips user-facing errors.
+  Future<void> checkForUpdates({bool silent = false}) async {
+    await _updateService.checkLatest();
+    if (silent && _updateService.status == UpdateStatus.error) {
+      // Keep the error in state so Settings can show it, but stay quiet.
+      return;
+    }
+    notifyListeners();
+  }
+
+  Future<void> startUpdateDownload() async {
+    await _updateService.download();
+    notifyListeners();
+  }
+
+  void cancelUpdateDownload() {
+    _updateService.cancelDownload();
+    notifyListeners();
+  }
+
+  Future<void> resetUpdateDownload() async {
+    await _updateService.resetDownload();
+    notifyListeners();
+  }
+
+  Future<void> openUpdate() async {
+    await _updateService.openDownloaded();
+  }
+
+  Future<void> openReleaseNotes() async {
+    await _updateService.openReleasePage();
+  }
+
+  // --- home Wi-Fi --------------------------------------------------------
+
+  /// Read the current SSID and store it as the home network.
+  Future<bool> captureHomeWifi() async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      await _locationService.requestPermission();
+    }
+    final ssid = await _wifiPresenceService.currentSsid();
+    if (ssid == null || ssid.isEmpty) return false;
+    await updateSettings(
+      _settings.copyWith(
+        homeWifiSsid: ssid,
+        leaveMode: LeaveMode.wifiDisconnect,
+      ),
+    );
+    return true;
+  }
+
+  Future<void> setHomeWifiSsid(String ssid) async {
+    await updateSettings(_settings.copyWith(homeWifiSsid: ssid.trim()));
   }
 
   // --- derived state -----------------------------------------------------

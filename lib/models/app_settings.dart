@@ -28,6 +28,15 @@ enum AppLocale {
 /// Temperature unit.
 enum TempUnit { celsius, fahrenheit }
 
+/// What triggers the leaving-home reminder.
+enum LeaveMode {
+  /// A scheduled notification a while after the morning briefing.
+  afterBrief,
+
+  /// Fire when the device stops being connected to the home Wi-Fi.
+  wifiDisconnect,
+}
+
 /// User preferences, persisted as a single JSON blob.
 @immutable
 class AppSettings {
@@ -53,7 +62,9 @@ class AppSettings {
     this.speechPitch = 1.0,
     this.notificationEnabled = true,
     this.leaveReminderEnabled = true,
+    this.leaveMode = LeaveMode.afterBrief,
     this.leaveMinutesAfterBrief = 30,
+    this.homeWifiSsid = '',
     this.cityName = 'Beijing',
     this.latitude = 39.9075,
     this.longitude = 116.39723,
@@ -61,6 +72,7 @@ class AppSettings {
     this.includeScheduleInSpeech = true,
     this.includeChecklistInSpeech = true,
     this.includeAdviceInSpeech = true,
+    this.autoCheckUpdates = true,
     this.onboardingDone = false,
   });
 
@@ -85,9 +97,13 @@ class AppSettings {
   /// Notifications.
   final bool notificationEnabled;
 
-  /// Leaving-home reminder, fired a while after the briefing.
+  /// Leaving-home reminder.
   final bool leaveReminderEnabled;
+  final LeaveMode leaveMode;
   final int leaveMinutesAfterBrief;
+
+  /// SSID of the home network, used by [LeaveMode.wifiDisconnect].
+  final String homeWifiSsid;
 
   /// Location.
   final String cityName;
@@ -99,6 +115,9 @@ class AppSettings {
   final bool includeScheduleInSpeech;
   final bool includeChecklistInSpeech;
   final bool includeAdviceInSpeech;
+
+  /// Check GitHub releases once when the app starts.
+  final bool autoCheckUpdates;
 
   final bool onboardingDone;
 
@@ -147,7 +166,9 @@ class AppSettings {
     double? speechPitch,
     bool? notificationEnabled,
     bool? leaveReminderEnabled,
+    LeaveMode? leaveMode,
     int? leaveMinutesAfterBrief,
+    String? homeWifiSsid,
     String? cityName,
     double? latitude,
     double? longitude,
@@ -155,6 +176,7 @@ class AppSettings {
     bool? includeScheduleInSpeech,
     bool? includeChecklistInSpeech,
     bool? includeAdviceInSpeech,
+    bool? autoCheckUpdates,
     bool? onboardingDone,
   }) {
     return AppSettings(
@@ -171,8 +193,10 @@ class AppSettings {
       speechPitch: speechPitch ?? this.speechPitch,
       notificationEnabled: notificationEnabled ?? this.notificationEnabled,
       leaveReminderEnabled: leaveReminderEnabled ?? this.leaveReminderEnabled,
+      leaveMode: leaveMode ?? this.leaveMode,
       leaveMinutesAfterBrief:
           leaveMinutesAfterBrief ?? this.leaveMinutesAfterBrief,
+      homeWifiSsid: homeWifiSsid ?? this.homeWifiSsid,
       cityName: cityName ?? this.cityName,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
@@ -183,6 +207,7 @@ class AppSettings {
           includeChecklistInSpeech ?? this.includeChecklistInSpeech,
       includeAdviceInSpeech:
           includeAdviceInSpeech ?? this.includeAdviceInSpeech,
+      autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
       onboardingDone: onboardingDone ?? this.onboardingDone,
     );
   }
@@ -218,8 +243,13 @@ class AppSettings {
       speechPitch: (json['speechPitch'] as num?)?.toDouble() ?? 1.0,
       notificationEnabled: json['notificationEnabled'] as bool? ?? true,
       leaveReminderEnabled: json['leaveReminderEnabled'] as bool? ?? true,
+      leaveMode: LeaveMode.values.firstWhere(
+        (e) => e.name == json['leaveMode'],
+        orElse: () => LeaveMode.afterBrief,
+      ),
       leaveMinutesAfterBrief:
           (json['leaveMinutesAfterBrief'] as num?)?.toInt() ?? 30,
+      homeWifiSsid: json['homeWifiSsid'] as String? ?? '',
       cityName: json['cityName'] as String? ?? 'Beijing',
       latitude: (json['latitude'] as num?)?.toDouble() ?? 39.9075,
       longitude: (json['longitude'] as num?)?.toDouble() ?? 116.39723,
@@ -228,6 +258,7 @@ class AppSettings {
       includeChecklistInSpeech:
           json['includeChecklistInSpeech'] as bool? ?? true,
       includeAdviceInSpeech: json['includeAdviceInSpeech'] as bool? ?? true,
+      autoCheckUpdates: json['autoCheckUpdates'] as bool? ?? true,
       onboardingDone: json['onboardingDone'] as bool? ?? false,
     );
   }
@@ -246,7 +277,9 @@ class AppSettings {
     'speechPitch': speechPitch,
     'notificationEnabled': notificationEnabled,
     'leaveReminderEnabled': leaveReminderEnabled,
+    'leaveMode': leaveMode.name,
     'leaveMinutesAfterBrief': leaveMinutesAfterBrief,
+    'homeWifiSsid': homeWifiSsid,
     'cityName': cityName,
     'latitude': latitude,
     'longitude': longitude,
@@ -254,6 +287,7 @@ class AppSettings {
     'includeScheduleInSpeech': includeScheduleInSpeech,
     'includeChecklistInSpeech': includeChecklistInSpeech,
     'includeAdviceInSpeech': includeAdviceInSpeech,
+    'autoCheckUpdates': autoCheckUpdates,
     'onboardingDone': onboardingDone,
   };
 }

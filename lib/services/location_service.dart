@@ -27,6 +27,19 @@ class LocationException implements Exception {
 
 /// Wrapper around `geolocator` that normalizes errors.
 class LocationService {
+  /// Ask for location permission without reading a position.
+  ///
+  /// Android requires this permission to expose the current Wi-Fi SSID.
+  Future<bool> requestPermission() async {
+    if (!await Geolocator.isLocationServiceEnabled()) return false;
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    return permission == LocationPermission.always ||
+        permission == LocationPermission.whileInUse;
+  }
+
   /// Request the current position, prompting for permission when needed.
   Future<LocationResult> current() async {
     final enabled = await Geolocator.isLocationServiceEnabled();

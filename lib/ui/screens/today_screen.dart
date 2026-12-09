@@ -8,6 +8,7 @@ import '../../models/checklist_item.dart';
 import '../../models/weather.dart';
 import '../../state/app_state.dart';
 import '../widgets/animated_background.dart';
+import '../widgets/update_notes_dialog.dart';
 import '../widgets/weather_icon.dart';
 
 /// The home screen: weather, advice, agenda and checklist in one briefing.
@@ -17,6 +18,8 @@ class TodayScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final s = AppStrings.of(context);
+    final theme = Theme.of(context);
     final briefing = state.briefing;
     final weather = state.weather;
 
@@ -38,6 +41,37 @@ class TodayScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 sliver: SliverList.list(
                   children: <Widget>[
+                    if (state.updateAvailable && state.latestRelease != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Material(
+                          color: theme.colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(16),
+                          child: ListTile(
+                            leading: Icon(
+                              Icons.system_update_alt_rounded,
+                              color: theme.colorScheme.onPrimaryContainer,
+                            ),
+                            title: Text(
+                              s.updateBannerText(state.latestRelease!.version),
+                              style: TextStyle(
+                                color: theme.colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                            trailing: Text(
+                              s.updateView,
+                              style: TextStyle(
+                                color: theme.colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                            onTap: () => UpdateNotesDialog.show(
+                              context,
+                              state.latestRelease!,
+                            ),
+                          ),
+                        ),
+                      ),
+
                     if (state.weatherStatus == WeatherStatus.loading &&
                         weather == null)
                       const _WeatherSkeleton()

@@ -19,6 +19,8 @@
 - **Home screen widget** — Android AppWidget and iOS WidgetKit extension show the briefing without opening the app.
 - **Desktop mini window** — on macOS, Windows and Linux the widget experience becomes a compact always-on-top window.
 - **Appearance** — light / dark / system theme, English and Simplified Chinese, temperature unit, and a configurable navigation position (bottom / left / top).
+- **Self-updater** — checks GitHub releases on startup or on demand, resumes interrupted downloads with HTTP Range requests, and renders the release notes as Markdown.
+- **Home Wi-Fi departure** — optionally replace the timed leaving-home reminder with a trigger that fires when the device leaves your configured home network.
 
 ## Platform support
 
@@ -30,10 +32,16 @@
 | Home screen widget | ✔ | ✔ | — | — | — | — |
 | Mini window | — | — | ✔ | ✔ | ✔ | — |
 | Current location | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| In-app update install / open | ✔ | — | ✔ | ✔ | ✔ | — |
+| Home Wi-Fi departure trigger | ✔ | ⚠ | ✔ | ✔ | ✔ | — |
 
 **Web limitations.** Browsers cannot schedule future notifications, and permission must be granted through a user gesture. The app therefore falls back to an in-page timer: the briefing fires while the tab is alive. Speech works through the browser's speech synthesis.
 
 **Linux limitations.** `flutter_tts` has no Linux implementation, so speech is disabled there; the briefing is delivered through notifications only.
+
+**Updater notes.** Android downloads and opens the APK directly. Desktop platforms download the matching archive and hand it to the OS; iOS and Web cannot install from a downloaded file, so they open the release page instead. Unauthenticated GitHub API calls are rate limited to 60 per hour.
+
+**Home Wi-Fi notes.** The departure listener lives in the app process, so it only runs while the app is alive. Android needs location permission to read the SSID (requested when you tap "Use current network"). iOS needs the `com.apple.developer.networking.wifi-info` entitlement plus an approved provisioning profile; without it the setting is hidden and the timed reminder remains available.
 
 ## Screenshots
 

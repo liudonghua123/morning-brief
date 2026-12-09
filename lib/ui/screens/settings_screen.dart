@@ -6,8 +6,10 @@ import 'package:provider/provider.dart';
 import '../../core/constants.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/app_settings.dart';
+import '../../services/update_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/animated_background.dart';
+import '../widgets/update_notes_dialog.dart';
 
 /// Settings screen: appearance, briefing schedule, speech, location, about.
 class SettingsScreen extends StatefulWidget {
@@ -185,18 +187,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: Text(s.settingsLeaveEnabled),
                   ),
                   const Divider(height: 1),
-                  ListTile(
-                    enabled: settings.leaveReminderEnabled,
-                    leading: const Icon(Icons.timer_outlined),
-                    title: Text(s.settingsLeaveDelay),
-                    trailing: Text(
-                      s.minutesLabel(settings.leaveMinutesAfterBrief),
-                      style: theme.textTheme.titleMedium,
+                  _ChoiceRow<LeaveMode>(
+                    label: s.settingsLeave,
+                    icon: Icons.exit_to_app_rounded,
+                    values: LeaveMode.values,
+                    selected: settings.leaveMode,
+                    labelOf: s.leaveModeLabel,
+                    onChanged: (value) => state.updateSettings(
+                      settings.copyWith(leaveMode: value),
                     ),
-                    onTap: settings.leaveReminderEnabled
-                        ? _pickLeaveDelay
-                        : null,
                   ),
+                  if (settings.leaveMode == LeaveMode.afterBrief) ...<Widget>[
+                    const Divider(height: 1),
+                    ListTile(
+                      enabled: settings.leaveReminderEnabled,
+                      leading: const Icon(Icons.timer_outlined),
+                      title: Text(s.settingsLeaveDelay),
+                      trailing: Text(
+                        s.minutesLabel(settings.leaveMinutesAfterBrief),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      onTap: settings.leaveReminderEnabled
+                          ? _pickLeaveDelay
+                          : null,
+                    ),
+                  ],
+                  if (settings.leaveMode ==
+                      LeaveMode.wifiDisconnect) ...<Widget>[
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.wifi_rounded),
+                      title: Text(s.settingsHomeWifi),
+                      subtitle: Text(
+                        settings.homeWifiSsid.isEmpty
+                            ? s.settingsHomeWifiHint
+                            : settings.homeWifiSsid,
+                      ),
+                      trailing: caps.supportsWifiSsid
+                          ? TextButton(
+                              onPressed: _captureHomeWifi,
+                              child: Text(s.settingsCaptureWifi),
+                            )
+                          : null,
+                      onTap: caps.supportsWifiSsid ? _editHomeWifi : null,
+                    ),
+                    if (!caps.supportsWifiSsid)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: Text(
+                          s.settingsWifiUnavailable,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                  ],
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.send_rounded),
@@ -395,6 +440,98 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (caps.supportsMiniWindow || caps.supportsHomeScreenWidget)
                 const SizedBox(height: 20),
 
+              const SizedBox(height: 20),
+
+              // --- updates ---
+              _Group(
+                title: s.settingsUpdates,
+                children: <Widget>[
+                  SwitchListTile(
+                    value: settings.autoCheckUpdates,
+                    onChanged: (value) => state.updateSettings(
+                      settings.copyWith(autoCheckUpdates: value),
+                    ),
+                    secondary: const Icon(Icons.system_update_alt_outlined),
+                    title: Text(s.settingsAutoCheck),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.update_rounded),
+                    title: Text(s.settingsCheckNow),
+                    subtitle: Text(_updateSummary(state, s)),
+                    trailing: state.updateStatus == UpdateStatus.checking
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.chevron_right_rounded),
+                    onTap: state.updateStatus == UpdateStatus.checking
+                        ? null
+                        : _checkForUpdates,
+                  ),
+                  if (state.latestRelease != null) ...<Widget>[
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.article_outlined),
+                      title: Text(s.settingsReleaseNotes),
+                      subtitle: Text(state.latestRelease!.version),
+                      onTap: () =>
+                          UpdateNotesDialog.show(context, state.latestRelease!),
+                    ),
+                  ],
+                  if (state.updateStatus == UpdateStatus.available ||
+                      state.updateStatus == UpdateStatus.downloaded ||
+                      state.updateStatus == UpdateStatus.paused ||
+                      state.updateStatus ==
+                          UpdateStatus.downloading) ...<Widget>[
+                    const Divider(height: 1),
+                    _updateActionTile(context, state, s),
+                  ],
+                  if (state.updateStatus == UpdateStatus.downloading)
+                    LinearProgressIndicator(
+                      value: state.updateTotal > 0
+                          ? (state.updateReceived / state.updateTotal).clamp(
+                              0.0,
+                              1.0,
+                            )
+                          : null,
+                      minHeight: 4,
+                    ),
+                  if (state.updateStatus == UpdateStatus.paused ||
+                      state.updateStatus == UpdateStatus.downloaded)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                      child: Text(
+                        '${s.formatBytes(state.updateReceived)} / '
+                        '${s.formatBytes(state.updateTotal)}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  if (state.updateError.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                      child: Text(
+                        state.updateError == 'noAssetForPlatform'
+                            ? s.settingsNoAsset
+                            : '${s.settingsUpdateCheckFailed}: '
+                                  '${state.updateError}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.open_in_new_rounded),
+                    title: Text(s.updateReleasePage),
+                    onTap: state.openReleaseNotes,
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 20),
+
               // --- about ---
               _Group(
                 title: s.settingsAbout,
@@ -430,6 +567,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           MapEntry('speech', caps.supportsSpeech),
                           MapEntry('homeWidget', caps.supportsHomeScreenWidget),
                           MapEntry('miniWindow', caps.supportsMiniWindow),
+                          MapEntry('wifiSsid', caps.supportsWifiSsid),
                         ])
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 3),
@@ -462,6 +600,113 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
+  }
+
+  String _updateSummary(AppState state, AppStrings s) {
+    switch (state.updateStatus) {
+      case UpdateStatus.idle:
+        return s.settingsNoRelease;
+      case UpdateStatus.checking:
+        return s.settingsChecking;
+      case UpdateStatus.available:
+        return '${s.settingsUpdateAvailable} ${state.latestRelease?.version ?? ''}'
+            .trim();
+      case UpdateStatus.upToDate:
+        return s.settingsUpToDate;
+      case UpdateStatus.downloading:
+        return '${s.settingsDownloading} ${s.formatBytes(state.updateReceived)}';
+      case UpdateStatus.paused:
+        return s.settingsPaused;
+      case UpdateStatus.downloaded:
+        return s.settingsDownloaded;
+      case UpdateStatus.error:
+        return s.settingsUpdateCheckFailed;
+    }
+  }
+
+  Widget _updateActionTile(BuildContext context, AppState state, AppStrings s) {
+    switch (state.updateStatus) {
+      case UpdateStatus.downloading:
+        return ListTile(
+          leading: const Icon(Icons.stop_circle_outlined),
+          title: Text(s.settingsCancelDownload),
+          onTap: state.cancelUpdateDownload,
+        );
+      case UpdateStatus.paused:
+        return ListTile(
+          leading: const Icon(Icons.play_arrow_rounded),
+          title: Text(s.settingsResumeDownload),
+          subtitle: Text(s.settingsPaused),
+          onTap: () => state.startUpdateDownload(),
+        );
+      case UpdateStatus.downloaded:
+        return ListTile(
+          leading: const Icon(Icons.install_mobile_outlined),
+          title: Text(s.settingsOpenInstall),
+          onTap: state.openUpdate,
+        );
+      default:
+        return ListTile(
+          leading: const Icon(Icons.download_rounded),
+          title: Text(s.settingsDownload),
+          subtitle: Text(state.latestRelease?.version ?? ''),
+          onTap: () => state.startUpdateDownload(),
+        );
+    }
+  }
+
+  Future<void> _checkForUpdates() async {
+    final state = context.read<AppState>();
+    await state.checkForUpdates();
+    if (!mounted) return;
+    final release = state.latestRelease;
+    if (release != null) {
+      await UpdateNotesDialog.show(context, release);
+    }
+  }
+
+  Future<void> _captureHomeWifi() async {
+    final state = context.read<AppState>();
+    final s = AppStrings.of(context);
+    final ok = await state.captureHomeWifi();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? s.settingsHomeWifiSet : s.settingsWifiUnavailable),
+      ),
+    );
+  }
+
+  Future<void> _editHomeWifi() async {
+    final state = context.read<AppState>();
+    final s = AppStrings.of(context);
+    final controller = TextEditingController(text: state.settings.homeWifiSsid);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.settingsHomeWifi),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: s.settingsHomeWifi,
+            hintText: s.settingsHomeWifiHint,
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(s.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
+            child: Text(s.save),
+          ),
+        ],
+      ),
+    );
+    if (value == null) return;
+    await state.setHomeWifiSsid(value);
   }
 
   Future<void> _pickBriefTime() async {

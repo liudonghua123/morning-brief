@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants.dart';
+import '../models/app_release.dart';
 import '../models/app_settings.dart';
 import '../models/checklist_item.dart';
 import '../models/schedule_item.dart';
@@ -142,5 +143,40 @@ class StorageService {
       for (final k in kept) k: done[k]!.toList(growable: false),
     };
     await _prefs.setString(StorageKeys.checklistDoneDate, jsonEncode(trimmed));
+  }
+
+  // --- updater -----------------------------------------------------------
+
+  DownloadCheckpoint? loadUpdateCheckpoint() {
+    final raw = _prefs.getString(StorageKeys.updateCheckpoint);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return DownloadCheckpoint.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveUpdateCheckpoint(DownloadCheckpoint? checkpoint) async {
+    if (checkpoint == null) {
+      await _prefs.remove(StorageKeys.updateCheckpoint);
+      return;
+    }
+    await _prefs.setString(
+      StorageKeys.updateCheckpoint,
+      jsonEncode(checkpoint.toJson()),
+    );
+  }
+
+  DateTime? loadLastUpdateCheck() {
+    final raw = _prefs.getString(StorageKeys.lastUpdateCheck);
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw);
+  }
+
+  Future<void> saveLastUpdateCheck(DateTime time) async {
+    await _prefs.setString(StorageKeys.lastUpdateCheck, time.toIso8601String());
   }
 }

@@ -215,6 +215,35 @@ class AppStrings {
   String get settingsMiniWindowHint => _t('settingsMiniWindowHint');
   String get settingsAddWidget => _t('settingsAddWidget');
   String get settingsWidgetHint => _t('settingsWidgetHint');
+  String get settingsUpdates => _t('settingsUpdates');
+  String get settingsAutoCheck => _t('settingsAutoCheck');
+  String get settingsCheckNow => _t('settingsCheckNow');
+  String get settingsChecking => _t('settingsChecking');
+  String get settingsUpdateAvailable => _t('settingsUpdateAvailable');
+  String get settingsUpToDate => _t('settingsUpToDate');
+  String get settingsNoRelease => _t('settingsNoRelease');
+  String get settingsReleaseNotes => _t('settingsReleaseNotes');
+  String get settingsDownload => _t('settingsDownload');
+  String get settingsDownloading => _t('settingsDownloading');
+  String get settingsPaused => _t('settingsPaused');
+  String get settingsDownloaded => _t('settingsDownloaded');
+  String get settingsOpenInstall => _t('settingsOpenInstall');
+  String get settingsCancelDownload => _t('settingsCancelDownload');
+  String get settingsResumeDownload => _t('settingsResumeDownload');
+  String get settingsDownloadFailed => _t('settingsDownloadFailed');
+  String get settingsUpdateCheckFailed => _t('settingsUpdateCheckFailed');
+  String get settingsNoAsset => _t('settingsNoAsset');
+  String get settingsHomeWifi => _t('settingsHomeWifi');
+  String get settingsHomeWifiHint => _t('settingsHomeWifiHint');
+  String get settingsCaptureWifi => _t('settingsCaptureWifi');
+  String get settingsHomeWifiSet => _t('settingsHomeWifiSet');
+  String get settingsHomeWifiMissing => _t('settingsHomeWifiMissing');
+  String get settingsWifiUnavailable => _t('settingsWifiUnavailable');
+  String get updateBanner => _t('updateBanner');
+  String get updateView => _t('updateView');
+  String get updateReleasePage => _t('updateReleasePage');
+  String get leaveWifiTitle => _t('leaveWifiTitle');
+  String get leaveWifiBody => _t('leaveWifiBody');
   String get permissionGranted => _t('permissionGranted');
   String get permissionDenied => _t('permissionDenied');
   String get locationDenied => _t('locationDenied');
@@ -230,6 +259,17 @@ class AppStrings {
   String tempUnitLabel(TempUnit u) => _t('unit_${u.name}');
 
   String minutesLabel(int m) => isZh ? '$m 分钟' : '$m min';
+
+  String leaveModeLabel(LeaveMode mode) => _t('leaveMode_${mode.name}');
+
+  String formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  String updateBannerText(String version) =>
+      updateBanner.replaceAll('{v}', version);
 
   String capabilityLabel(String key, bool on) =>
       '${_t('cap_$key')}: ${on ? _t('capOn') : _t('capOff')}';
@@ -592,6 +632,38 @@ const Map<String, String> _en = <String, String>{
   'settingsAddWidget': 'Home screen widget',
   'settingsWidgetHint':
       'Long press your home screen to add the Morning Brief widget',
+  'settingsUpdates': 'Updates',
+  'settingsAutoCheck': 'Check on startup',
+  'settingsCheckNow': 'Check for updates',
+  'settingsChecking': 'Checking...',
+  'settingsUpdateAvailable': 'Update available',
+  'settingsUpToDate': 'You are up to date',
+  'settingsNoRelease': 'No release information yet',
+  'settingsReleaseNotes': 'Release notes',
+  'settingsDownload': 'Download update',
+  'settingsDownloading': 'Downloading',
+  'settingsPaused': 'Paused',
+  'settingsDownloaded': 'Download complete',
+  'settingsOpenInstall': 'Open / install',
+  'settingsCancelDownload': 'Cancel',
+  'settingsResumeDownload': 'Resume',
+  'settingsDownloadFailed': 'Download failed',
+  'settingsUpdateCheckFailed': 'Could not check for updates',
+  'settingsNoAsset': 'No installer for this platform',
+  'settingsHomeWifi': 'Home Wi-Fi',
+  'settingsHomeWifiHint': 'Reminder fires when this network disconnects',
+  'settingsCaptureWifi': 'Use current network',
+  'settingsHomeWifiSet': 'Home Wi-Fi saved',
+  'settingsHomeWifiMissing': 'Set a home Wi-Fi first',
+  'settingsWifiUnavailable': 'Wi-Fi name is not available on this platform',
+  'updateBanner': 'Update {v} available',
+  'updateView': 'View',
+  'updateReleasePage': 'Open release page',
+  'leaveWifiTitle': 'You left home',
+  'leaveWifiBody':
+      'Disconnected from home Wi-Fi. Check your leaving-home list.',
+  'leaveMode_afterBrief': 'After the briefing',
+  'leaveMode_wifiDisconnect': 'Leaving home Wi-Fi',
   'permissionGranted': 'Permission granted',
   'permissionDenied': 'Permission denied',
   'locationDenied': 'Location permission denied',
@@ -615,6 +687,7 @@ const Map<String, String> _en = <String, String>{
   'cap_speech': 'Speech',
   'cap_homeWidget': 'Home screen widget',
   'cap_miniWindow': 'Mini window',
+  'cap_wifiSsid': 'Home Wi-Fi detection',
   'capOn': 'available',
   'capOff': 'unavailable',
   'speechTo': 'to',
@@ -827,6 +900,37 @@ const Map<String, String> _zh = <String, String>{
   'settingsMiniWindowHint': '把精简播报卡片固定在其他窗口之上',
   'settingsAddWidget': '桌面小组件',
   'settingsWidgetHint': '长按桌面空白处，添加「晨间播报」小组件',
+  'settingsUpdates': '更新',
+  'settingsAutoCheck': '启动时检测',
+  'settingsCheckNow': '检测更新',
+  'settingsChecking': '检测中…',
+  'settingsUpdateAvailable': '发现新版本',
+  'settingsUpToDate': '已是最新版本',
+  'settingsNoRelease': '暂无版本信息',
+  'settingsReleaseNotes': '更新日志',
+  'settingsDownload': '下载更新',
+  'settingsDownloading': '下载中',
+  'settingsPaused': '已暂停',
+  'settingsDownloaded': '下载完成',
+  'settingsOpenInstall': '打开 / 安装',
+  'settingsCancelDownload': '取消',
+  'settingsResumeDownload': '继续下载',
+  'settingsDownloadFailed': '下载失败',
+  'settingsUpdateCheckFailed': '检查更新失败',
+  'settingsNoAsset': '当前平台没有对应安装包',
+  'settingsHomeWifi': '家里 WiFi',
+  'settingsHomeWifiHint': '断开该网络时触发离家提醒',
+  'settingsCaptureWifi': '使用当前网络',
+  'settingsHomeWifiSet': '已保存家里 WiFi',
+  'settingsHomeWifiMissing': '请先设置家里 WiFi',
+  'settingsWifiUnavailable': '当前平台无法读取 WiFi 名称',
+  'updateBanner': '有新版本 {v}',
+  'updateView': '查看',
+  'updateReleasePage': '打开发布页',
+  'leaveWifiTitle': '你已离家',
+  'leaveWifiBody': '已断开家里 WiFi，请检查离家清单。',
+  'leaveMode_afterBrief': '播报后提醒',
+  'leaveMode_wifiDisconnect': '断开家里 WiFi 时提醒',
   'permissionGranted': '权限已授予',
   'permissionDenied': '权限被拒绝',
   'locationDenied': '定位权限被拒绝',
@@ -850,6 +954,7 @@ const Map<String, String> _zh = <String, String>{
   'cap_speech': '语音朗读',
   'cap_homeWidget': '桌面小组件',
   'cap_miniWindow': '迷你窗口',
+  'cap_wifiSsid': '家里 WiFi 检测',
   'capOn': '可用',
   'capOff': '不可用',
   'speechTo': '至',

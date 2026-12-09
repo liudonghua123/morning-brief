@@ -16,6 +16,8 @@ class PlatformCapabilities {
     required this.supportsHomeScreenWidget,
     required this.supportsMiniWindow,
     required this.supportsSystemLocation,
+    required this.supportsWifiSsid,
+    required this.supportsInAppInstall,
   });
 
   /// Build the capability set for the current platform.
@@ -32,6 +34,8 @@ class PlatformCapabilities {
         supportsHomeScreenWidget: false,
         supportsMiniWindow: false,
         supportsSystemLocation: true,
+        supportsWifiSsid: false,
+        supportsInAppInstall: false,
       );
     }
 
@@ -50,6 +54,10 @@ class PlatformCapabilities {
       supportsHomeScreenWidget: isMobile,
       supportsMiniWindow: isDesktop,
       supportsSystemLocation: true,
+      // SSID lookup needs platform permissions; iOS additionally requires a
+      // provisioning profile with the Access Wi-Fi information entitlement.
+      supportsWifiSsid: defaultTargetPlatform != TargetPlatform.iOS,
+      supportsInAppInstall: defaultTargetPlatform == TargetPlatform.android,
     );
   }
 
@@ -61,6 +69,8 @@ class PlatformCapabilities {
   final bool supportsHomeScreenWidget;
   final bool supportsMiniWindow;
   final bool supportsSystemLocation;
+  final bool supportsWifiSsid;
+  final bool supportsInAppInstall;
 
   /// Human readable platform label, mostly for the about section.
   String get label {
