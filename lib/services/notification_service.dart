@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -71,14 +72,52 @@ class NotificationService {
   /// Invoked when the user taps a notification.
   void Function(String? payload)? onTap;
 
+  /// Load the timezone database and pin `tz.local` to the device zone.
+  ///
+  /// Without [tz.setLocalLocation] the `timezone` package defaults to UTC, so
+  /// a "daily 07:00" alarm would actually fire at 07:00 UTC — hours late on
+  /// any non-UTC device. This was the root cause of briefings never showing
+  /// in the morning.
+  Future<void> _ensureLocalTimezone() async {
+    if (_tzReady) return;
+    tz_data.initializeTimeZones();
+
+    tz.Location? location;
+    try {
+      final info = await FlutterTimezone.getLocalTimezone();
+      location = tz.getLocation(info.identifier);
+    } catch (e) {
+      debugPrint('failed to read device timezone: $e');
+    }
+    location ??= locationFromOffset(DateTime.now().timeZoneOffset);
+
+    tz.setLocalLocation(location);
+    _tzReady = true;
+  }
+
+  /// Build an IANA fixed-offset location from the current UTC offset.
+  ///
+  /// Note that `Etc/GMT-n` zones invert the sign: `Etc/GMT-8` is UTC+8.
+  /// Exposed for tests.
+  @visibleForTesting
+  static tz.Location locationFromOffset(Duration offset) {
+    final minutes = offset.inMinutes;
+    final hours = ((minutes.abs() + 30) ~/ 60) * (minutes.isNegative ? -1 : 1);
+    final name = hours == 0
+        ? 'Etc/UTC'
+        : (hours > 0 ? 'Etc/GMT-$hours' : 'Etc/GMT+${-hours}');
+    try {
+      return tz.getLocation(name);
+    } catch (_) {
+      return tz.UTC;
+    }
+  }
+
   /// Initialize platform channels and the timezone database.
   Future<void> initialize() async {
     if (_initialized) return;
 
-    if (!_tzReady) {
-      tz_data.initializeTimeZones();
-      _tzReady = true;
-    }
+    await _ensureLocalTimezone();
 
     final android = AndroidInitializationSettings('@mipmap/ic_launcher');
     const darwin = DarwinInitializationSettings(
@@ -230,6 +269,7 @@ class NotificationService {
   Future<void> show(NotificationPayload payload) async {
     await initialize();
     if (!_initialized) return;
+    await _ensureAndroidNotificationPermission();
     try {
       await _plugin.show(
         id: payload.id,
@@ -240,6 +280,64 @@ class NotificationService {
       );
     } catch (e) {
       debugPrint('notification show failed: $e');
+    }
+  }
+
+  /// Ask for the Android 13+ POST_NOTIFICATIONS permission if it was missed.
+  ///
+  /// Without this, `show()` silently displays nothing and features like the
+  /// test briefing appear broken even though the code ran.
+  Future<void> _ensureAndroidNotificationPermission() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android == null) return;
+      final enabled = await android.areNotificationsEnabled() ?? false;
+      if (!enabled) {
+        await android.requestNotificationsPermission();
+      }
+    } catch (e) {
+      debugPrint('android permission check failed: $e');
+    }
+  }
+
+  /// Schedule with [AndroidScheduleMode.exactAllowWhileIdle], falling back to
+  /// an inexact alarm when the OS denies exact-alarm access (Android 12+).
+  Future<void> _zonedScheduleSafe({
+    required int id,
+    required String? title,
+    required String? body,
+    required tz.TZDateTime scheduledDate,
+    required NotificationDetails notificationDetails,
+    String? payload,
+    DateTimeComponents? matchDateTimeComponents,
+  }) async {
+    try {
+      await _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: notificationDetails,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        matchDateTimeComponents: matchDateTimeComponents,
+        payload: payload,
+      );
+    } catch (e) {
+      debugPrint('exact schedule failed, retrying inexact: $e');
+      await _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: notificationDetails,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: matchDateTimeComponents,
+        payload: payload,
+      );
     }
   }
 
@@ -268,13 +366,12 @@ class NotificationService {
     }
 
     try {
-      await _plugin.zonedSchedule(
+      await _zonedScheduleSafe(
         id: payload.id,
         title: payload.title,
         body: payload.body,
         scheduledDate: tz.TZDateTime.from(when, tz.local),
         notificationDetails: _details(channelId, channelName),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         payload: payload.payload,
       );
       return ScheduleResult.ok(when);
@@ -317,13 +414,12 @@ class NotificationService {
     }
 
     try {
-      await _plugin.zonedSchedule(
+      await _zonedScheduleSafe(
         id: payload.id,
         title: payload.title,
         body: payload.body,
         scheduledDate: scheduled,
         notificationDetails: _details(channelId, channelName),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
         payload: payload.payload,
       );
@@ -385,13 +481,12 @@ class NotificationService {
           scheduled = scheduled.add(const Duration(days: 1));
         }
 
-        await _plugin.zonedSchedule(
+        await _zonedScheduleSafe(
           id: payload.id + weekday - 1,
           title: payload.title,
           body: payload.body,
           scheduledDate: scheduled,
           notificationDetails: _details(channelId, channelName),
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
           payload: payload.payload,
         );

@@ -30,7 +30,7 @@ enum WeatherStatus { idle, loading, ready, error }
 ///
 /// A single `ChangeNotifier` keeps the model simple: the data set is small and
 /// every screen needs a consistent view of the same briefing.
-class AppState extends ChangeNotifier {
+class AppState extends ChangeNotifier with WidgetsBindingObserver {
   AppState({
     required this.storage,
     required this.capabilities,
@@ -180,6 +180,7 @@ class AppState extends ChangeNotifier {
 
   /// Wire up services and load initial data.
   Future<void> initialize() async {
+    WidgetsBinding.instance.addObserver(this);
     await _notificationService.initialize();
     await _homeWidgetService.initialize();
     _miniWindowService.initialize();
@@ -239,9 +240,21 @@ class AppState extends ChangeNotifier {
 
   void _startTicker() {
     _tickTimer?.cancel();
-    // A one-minute tick is enough: the in-app briefing only needs to fire
-    // within the configured minute.
+    // Platforms with native scheduling rely on the OS alarm; a one-minute
+    // in-app tick would duplicate the briefing. The tick is the Web fallback
+    // only, where local notifications cannot be scheduled.
+    if (capabilities.supportsScheduledNotifications) return;
     _tickTimer = Timer.periodic(const Duration(minutes: 1), (_) => _onTick());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // Re-check presence: while the app was suspended Android may not have
+    // delivered connectivity events, and the SSID may have changed.
+    unawaited(_wifiPresenceService.refresh());
+    // Re-sync in case the timezone or permissions changed while suspended.
+    unawaited(_syncNotifications());
   }
 
   Future<void> _onTick() async {
@@ -260,6 +273,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tickTimer?.cancel();
     _speechService.dispose();
     _miniWindowService.dispose();
