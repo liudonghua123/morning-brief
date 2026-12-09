@@ -20,7 +20,9 @@
 - **Desktop mini window** — on macOS, Windows and Linux the widget experience becomes a compact always-on-top window.
 - **Appearance** — light / dark / system theme, English and Simplified Chinese, temperature unit, and a configurable navigation position (bottom / left / top).
 - **Self-updater** — checks GitHub releases on startup or on demand, resumes interrupted downloads with HTTP Range requests, and renders the release notes as Markdown.
-- **Home Wi-Fi departure** — optionally replace the timed leaving-home reminder with a trigger that fires when the device leaves your configured home network.
+- **Home Wi-Fi departure** — optionally replace the timed leaving-home reminder with a trigger that fires when the device leaves your configured home network. On Android a foreground service keeps watching even when the app is closed.
+- **Notification diagnostics** — a settings panel shows notification permission, exact-alarm access, battery-optimization exemption, device timezone and pending alarms, plus a 1-minute alarm test and a vibration toggle (on by default).
+- **TTS engine selection** — keep the system speech engine or pick any installed third-party engine (Android).
 
 ## Platform support
 
@@ -41,7 +43,9 @@
 
 **Updater notes.** Android downloads and opens the APK directly. Desktop platforms download the matching archive and hand it to the OS; iOS and Web cannot install from a downloaded file, so they open the release page instead. Unauthenticated GitHub API calls are rate limited to 60 per hour.
 
-**Home Wi-Fi notes.** The departure listener lives in the app process, so it only runs while the app is alive. Android needs location permission to read the SSID (requested when you tap "Use current network"). iOS needs the `com.apple.developer.networking.wifi-info` entitlement plus an approved provisioning profile; without it the setting is hidden and the timed reminder remains available.
+**Home Wi-Fi notes.** On Android the departure check runs in a foreground service (a persistent low-priority notification is shown), so it keeps working after the app process is killed and restarts on boot. Android needs location permission to read the SSID (requested when you tap "Use current network"). iOS needs the `com.apple.developer.networking.wifi-info` entitlement plus an approved provisioning profile; without it the setting is hidden and the timed reminder remains available.
+
+**Briefing reliability.** The daily briefing is delivered by the OS alarm scheduler, so it fires like a clock app even when the app is closed — provided notification permission and exact-alarm access are granted. Some vendor ROMs (Xiaomi/Huawei and others) additionally require the battery-optimization exemption; the diagnostics panel in Settings walks through each item and offers a 1-minute test alarm to verify the whole chain.
 
 ## Screenshots
 

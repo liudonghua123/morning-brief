@@ -239,6 +239,28 @@ class AppStrings {
   String get settingsHomeWifiSet => _t('settingsHomeWifiSet');
   String get settingsHomeWifiMissing => _t('settingsHomeWifiMissing');
   String get settingsWifiUnavailable => _t('settingsWifiUnavailable');
+  String get settingsVibration => _t('settingsVibration');
+  String get settingsTtsEngine => _t('settingsTtsEngine');
+  String get ttsSystemDefault => _t('ttsSystemDefault');
+  String get settingsDiagnostics => _t('settingsDiagnostics');
+  String get diagHint => _t('diagHint');
+  String get diagNotifications => _t('diagNotifications');
+  String get diagExact => _t('diagExact');
+  String get diagBattery => _t('diagBattery');
+  String get diagTimeZone => _t('diagTimeZone');
+  String get diagPending => _t('diagPending');
+  String get diagGranted => _t('diagGranted');
+  String get diagDenied => _t('diagDenied');
+  String get diagOn => _t('diagOn');
+  String get diagOff => _t('diagOff');
+  String get diagRequestBattery => _t('diagRequestBattery');
+  String get diagRequestExact => _t('diagRequestExact');
+  String get diagAlarmTest => _t('diagAlarmTest');
+  String get alarmTestTitle => _t('alarmTestTitle');
+  String get alarmTestBody => _t('alarmTestBody');
+  String get diagAlarmTestScheduled => _t('diagAlarmTestScheduled');
+  String get diagAlarmTestFailed => _t('diagAlarmTestFailed');
+  String get settingsWifiForegroundHint => _t('settingsWifiForegroundHint');
   String get updateBanner => _t('updateBanner');
   String get updateView => _t('updateView');
   String get updateReleasePage => _t('updateReleasePage');
@@ -664,6 +686,29 @@ const Map<String, String> _en = <String, String>{
       'Disconnected from home Wi-Fi. Check your leaving-home list.',
   'leaveMode_afterBrief': 'After the briefing',
   'leaveMode_wifiDisconnect': 'Leaving home Wi-Fi',
+  'settingsVibration': 'Vibrate on reminder',
+  'settingsTtsEngine': 'Speech engine',
+  'ttsSystemDefault': 'System default',
+  'settingsDiagnostics': 'Notification diagnostics',
+  'diagHint': 'Briefings are delivered by the system like an alarm and work when the app is closed. If the 1-minute test does not arrive, grant each item below.',
+  'diagNotifications': 'Notification permission',
+  'diagExact': 'Exact alarms',
+  'diagBattery': 'Battery optimization exempt',
+  'diagTimeZone': 'Device timezone',
+  'diagPending': 'Pending notifications',
+  'diagGranted': 'Granted',
+  'diagDenied': 'Not granted',
+  'diagOn': 'Yes',
+  'diagOff': 'No',
+  'diagRequestBattery': 'Exempt from battery optimization',
+  'diagRequestExact': 'Allow exact alarms',
+  'diagAlarmTest': 'Test alarm in 1 minute',
+  'alarmTestTitle': 'Morning Brief',
+  'alarmTestBody': 'Alarm test — scheduled one minute ago.',
+  'diagAlarmTestScheduled':
+      'Test scheduled; a notification should arrive in about a minute',
+  'diagAlarmTestFailed': 'Could not schedule the test',
+  'settingsWifiForegroundHint': 'Runs a foreground service so the reminder works even when the app is closed',
   'permissionGranted': 'Permission granted',
   'permissionDenied': 'Permission denied',
   'locationDenied': 'Location permission denied',
@@ -931,6 +976,28 @@ const Map<String, String> _zh = <String, String>{
   'leaveWifiBody': '已断开家里 WiFi，请检查离家清单。',
   'leaveMode_afterBrief': '播报后提醒',
   'leaveMode_wifiDisconnect': '断开家里 WiFi 时提醒',
+  'settingsVibration': '提醒时震动',
+  'settingsTtsEngine': '语音引擎',
+  'ttsSystemDefault': '系统默认',
+  'settingsDiagnostics': '通知诊断',
+  'diagHint': '播报由系统像闹钟一样触发，应用关闭也能收到。若 1 分钟测试未送达，请逐项授权下方内容。',
+  'diagNotifications': '通知权限',
+  'diagExact': '精确闹钟',
+  'diagBattery': '电池优化白名单',
+  'diagTimeZone': '设备时区',
+  'diagPending': '待触发提醒数',
+  'diagGranted': '已授权',
+  'diagDenied': '未授权',
+  'diagOn': '是',
+  'diagOff': '否',
+  'diagRequestBattery': '申请电池优化白名单',
+  'diagRequestExact': '允许精确闹钟',
+  'diagAlarmTest': '1 分钟后测试闹钟',
+  'alarmTestTitle': '晨间播报',
+  'alarmTestBody': '闹钟测试 — 一分钟前设定。',
+  'diagAlarmTestScheduled': '已设定，约 1 分钟后应收到通知',
+  'diagAlarmTestFailed': '设定失败',
+  'settingsWifiForegroundHint': '通过前台服务常驻后台，应用被关闭也能提醒',
   'permissionGranted': '权限已授予',
   'permissionDenied': '权限被拒绝',
   'locationDenied': '定位权限被拒绝',

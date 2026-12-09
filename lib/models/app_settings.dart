@@ -61,6 +61,8 @@ class AppSettings {
     this.speechRate = 0.5,
     this.speechPitch = 1.0,
     this.notificationEnabled = true,
+    this.vibrationEnabled = true,
+    this.ttsEngine = '',
     this.leaveReminderEnabled = true,
     this.leaveMode = LeaveMode.afterBrief,
     this.leaveMinutesAfterBrief = 30,
@@ -96,6 +98,12 @@ class AppSettings {
 
   /// Notifications.
   final bool notificationEnabled;
+
+  /// Whether reminder notifications vibrate.
+  final bool vibrationEnabled;
+
+  /// Preferred TTS engine package name, '' for the system default.
+  final String ttsEngine;
 
   /// Leaving-home reminder.
   final bool leaveReminderEnabled;
@@ -165,6 +173,8 @@ class AppSettings {
     double? speechRate,
     double? speechPitch,
     bool? notificationEnabled,
+    bool? vibrationEnabled,
+    String? ttsEngine,
     bool? leaveReminderEnabled,
     LeaveMode? leaveMode,
     int? leaveMinutesAfterBrief,
@@ -192,6 +202,8 @@ class AppSettings {
       speechRate: speechRate ?? this.speechRate,
       speechPitch: speechPitch ?? this.speechPitch,
       notificationEnabled: notificationEnabled ?? this.notificationEnabled,
+      vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
+      ttsEngine: ttsEngine ?? this.ttsEngine,
       leaveReminderEnabled: leaveReminderEnabled ?? this.leaveReminderEnabled,
       leaveMode: leaveMode ?? this.leaveMode,
       leaveMinutesAfterBrief:
@@ -242,6 +254,8 @@ class AppSettings {
       speechRate: (json['speechRate'] as num?)?.toDouble() ?? 0.5,
       speechPitch: (json['speechPitch'] as num?)?.toDouble() ?? 1.0,
       notificationEnabled: json['notificationEnabled'] as bool? ?? true,
+      vibrationEnabled: json['vibrationEnabled'] as bool? ?? true,
+      ttsEngine: json['ttsEngine'] as String? ?? '',
       leaveReminderEnabled: json['leaveReminderEnabled'] as bool? ?? true,
       leaveMode: LeaveMode.values.firstWhere(
         (e) => e.name == json['leaveMode'],
@@ -276,6 +290,8 @@ class AppSettings {
     'speechRate': speechRate,
     'speechPitch': speechPitch,
     'notificationEnabled': notificationEnabled,
+    'vibrationEnabled': vibrationEnabled,
+    'ttsEngine': ttsEngine,
     'leaveReminderEnabled': leaveReminderEnabled,
     'leaveMode': leaveMode.name,
     'leaveMinutesAfterBrief': leaveMinutesAfterBrief,

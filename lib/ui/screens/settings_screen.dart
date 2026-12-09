@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -20,6 +21,71 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  Map<String, Object>? _diagnostics;
+  List<String> _speechEngines = const <String>[];
+  String _defaultSpeechEngine = '';
+
+  bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isAndroid) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadDiagnostics());
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadSpeechEngines());
+  }
+
+  Future<void> _loadDiagnostics() async {
+    final diag = await context.read<AppState>().notificationDiagnostics();
+    if (!mounted) return;
+    setState(() => _diagnostics = diag);
+  }
+
+  Future<void> _loadSpeechEngines() async {
+    final state = context.read<AppState>();
+    final engines = await state.speechEngines();
+    final defaultEngine = await state.defaultSpeechEngine();
+    if (!mounted) return;
+    setState(() {
+      _speechEngines = engines;
+      _defaultSpeechEngine = defaultEngine;
+    });
+  }
+
+  Future<void> _runAlarmTest() async {
+    final state = context.read<AppState>();
+    final s = AppStrings.of(context);
+    final ok = await state.runAlarmTest();
+    await _loadDiagnostics();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? s.diagAlarmTestScheduled : s.diagAlarmTestFailed),
+      ),
+    );
+  }
+
+  Future<void> _requestBatteryExemption() async {
+    await context.read<AppState>().requestBatteryExemption();
+    await _loadDiagnostics();
+  }
+
+  Future<void> _requestExactAlarms() async {
+    await context.read<AppState>().requestExactAlarmsPermission();
+    await _loadDiagnostics();
+  }
+
+  String _diagValue(AppStrings s, String key, bool value) {
+    if (key == 'timeZone') return _diagnostics?['timeZone']?.toString() ?? '—';
+    if (key == 'pendingCount') {
+      return _diagnostics?['pendingCount']?.toString() ?? '—';
+    }
+    if (value) return s.diagGranted;
+    return s.diagDenied;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -241,6 +307,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                       ),
+                    if (_isAndroid)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: Text(
+                          s.settingsWifiForegroundHint,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                   ],
                   const Divider(height: 1),
                   ListTile(
@@ -299,6 +375,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         settings.copyWith(speechPitch: value),
                       ),
                     ),
+                    if (_speechEngines.isNotEmpty) ...<Widget>[
+                      const Divider(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                        child: Row(
+                          children: <Widget>[
+                            Icon(
+                              Icons.speaker_rounded,
+                              size: 22,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                initialValue: settings.ttsEngine,
+                                decoration: InputDecoration(
+                                  labelText: s.settingsTtsEngine,
+                                  border: const UnderlineInputBorder(),
+                                ),
+                                items: <DropdownMenuItem<String>>[
+                                  DropdownMenuItem<String>(
+                                    value: '',
+                                    child: Text(
+                                      _defaultSpeechEngine.isEmpty
+                                          ? s.ttsSystemDefault
+                                          : '${s.ttsSystemDefault} ($_defaultSpeechEngine)',
+                                    ),
+                                  ),
+                                  for (final engine in _speechEngines)
+                                    if (engine != _defaultSpeechEngine ||
+                                        settings.ttsEngine == engine)
+                                      DropdownMenuItem<String>(
+                                        value: engine,
+                                        child: Text(engine),
+                                      ),
+                                ],
+                                onChanged: (value) => state.updateSettings(
+                                  settings.copyWith(ttsEngine: value ?? ''),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const Divider(height: 1),
                     _SectionCaption(text: s.settingsSpeechContent),
                     CheckboxListTile(
@@ -351,6 +472,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         : Text(s.notificationUnsupported),
                   ),
                   const Divider(height: 1),
+                  SwitchListTile(
+                    value: settings.vibrationEnabled,
+                    onChanged: (value) => state.updateSettings(
+                      settings.copyWith(vibrationEnabled: value),
+                    ),
+                    secondary: const Icon(Icons.vibration_rounded),
+                    title: Text(s.settingsVibration),
+                  ),
+                  const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.verified_user_outlined),
                     title: Text(s.settingsNotificationPermission),
@@ -376,6 +506,94 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
 
               const SizedBox(height: 20),
+
+              // --- notification diagnostics (Android) ---
+              if (_isAndroid)
+                _Group(
+                  title: s.settingsDiagnostics,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: Text(
+                        s.diagHint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    ListTile(
+                      dense: true,
+                      title: Text(s.diagNotifications),
+                      trailing: Text(
+                        _diagValue(
+                          s,
+                          'notificationsEnabled',
+                          _diagnostics?['notificationsEnabled'] as bool? ??
+                              false,
+                        ),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    ListTile(
+                      dense: true,
+                      title: Text(s.diagExact),
+                      trailing: Text(
+                        _diagValue(
+                          s,
+                          'exactAllowed',
+                          _diagnostics?['exactAllowed'] as bool? ?? false,
+                        ),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    ListTile(
+                      dense: true,
+                      title: Text(s.diagBattery),
+                      trailing: Text(
+                        _diagValue(
+                          s,
+                          'batteryExempt',
+                          _diagnostics?['batteryExempt'] as bool? ?? false,
+                        ),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    ListTile(
+                      dense: true,
+                      title: Text(s.diagTimeZone),
+                      trailing: Text(
+                        _diagValue(s, 'timeZone', false),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    ListTile(
+                      dense: true,
+                      title: Text(s.diagPending),
+                      trailing: Text(
+                        _diagValue(s, 'pendingCount', false),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.battery_saver_rounded),
+                      title: Text(s.diagRequestBattery),
+                      onTap: _requestBatteryExemption,
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.alarm_on_rounded),
+                      title: Text(s.diagRequestExact),
+                      onTap: _requestExactAlarms,
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.timer_rounded),
+                      title: Text(s.diagAlarmTest),
+                      onTap: _runAlarmTest,
+                    ),
+                  ],
+                ),
+
+              if (_isAndroid) const SizedBox(height: 20),
 
               // --- location ---
               _Group(

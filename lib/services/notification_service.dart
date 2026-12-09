@@ -241,7 +241,11 @@ class NotificationService {
     return true;
   }
 
-  NotificationDetails _details(String channelId, String channelName) {
+  NotificationDetails _details(
+    String channelId,
+    String channelName, {
+    bool enableVibration = true,
+  }) {
     return NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
@@ -249,6 +253,7 @@ class NotificationService {
         channelDescription: channelName,
         importance: Importance.high,
         priority: Priority.high,
+        enableVibration: enableVibration,
         styleInformation: const BigTextStyleInformation(''),
       ),
       iOS: const DarwinNotificationDetails(
@@ -266,7 +271,10 @@ class NotificationService {
   }
 
   /// Show a notification right now.
-  Future<void> show(NotificationPayload payload) async {
+  Future<void> show(
+    NotificationPayload payload, {
+    bool enableVibration = true,
+  }) async {
     await initialize();
     if (!_initialized) return;
     await _ensureAndroidNotificationPermission();
@@ -275,7 +283,11 @@ class NotificationService {
         id: payload.id,
         title: payload.title,
         body: payload.body,
-        notificationDetails: _details(NotificationIds.briefChannelId, kAppName),
+        notificationDetails: _details(
+          NotificationIds.briefChannelId,
+          kAppName,
+          enableVibration: enableVibration,
+        ),
         payload: payload.payload,
       );
     } catch (e) {
@@ -347,6 +359,7 @@ class NotificationService {
     required DateTime when,
     String channelId = NotificationIds.briefChannelId,
     String channelName = kAppName,
+    bool enableVibration = true,
   }) async {
     if (!capabilities.supportsScheduledNotifications) {
       return const ScheduleResult.failed(NotificationFailure.unsupported);
@@ -371,7 +384,11 @@ class NotificationService {
         title: payload.title,
         body: payload.body,
         scheduledDate: tz.TZDateTime.from(when, tz.local),
-        notificationDetails: _details(channelId, channelName),
+        notificationDetails: _details(
+          channelId,
+          channelName,
+          enableVibration: enableVibration,
+        ),
         payload: payload.payload,
       );
       return ScheduleResult.ok(when);
@@ -388,6 +405,7 @@ class NotificationService {
     required int minute,
     String channelId = NotificationIds.briefChannelId,
     String channelName = kAppName,
+    bool enableVibration = true,
   }) async {
     if (!capabilities.supportsScheduledNotifications) {
       return const ScheduleResult.failed(NotificationFailure.unsupported);
@@ -419,7 +437,11 @@ class NotificationService {
         title: payload.title,
         body: payload.body,
         scheduledDate: scheduled,
-        notificationDetails: _details(channelId, channelName),
+        notificationDetails: _details(
+          channelId,
+          channelName,
+          enableVibration: enableVibration,
+        ),
         matchDateTimeComponents: DateTimeComponents.time,
         payload: payload.payload,
       );
@@ -441,6 +463,7 @@ class NotificationService {
     required List<int> weekdays,
     String channelId = NotificationIds.briefChannelId,
     String channelName = kAppName,
+    bool enableVibration = true,
   }) async {
     if (!capabilities.supportsScheduledNotifications) {
       return const ScheduleResult.failed(NotificationFailure.unsupported);
@@ -486,7 +509,11 @@ class NotificationService {
           title: payload.title,
           body: payload.body,
           scheduledDate: scheduled,
-          notificationDetails: _details(channelId, channelName),
+          notificationDetails: _details(
+            channelId,
+            channelName,
+            enableVibration: enableVibration,
+          ),
           matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
           payload: payload.payload,
         );
@@ -538,6 +565,64 @@ class NotificationService {
     } catch (_) {
       return const <int>[];
     }
+  }
+
+  /// Ask the user to grant exact-alarm access (opens the system settings).
+  Future<bool> requestExactAlarmsPermission() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return true;
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      return await android?.requestExactAlarmsPermission() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether exact alarms can currently be scheduled (Android 12+; always
+  /// true on other scheduling platforms).
+  Future<bool> canScheduleExact() async {
+    if (!capabilities.supportsScheduledNotifications ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return capabilities.supportsScheduledNotifications;
+    }
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      return await android?.canScheduleExactNotifications() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The device IANA timezone identifier, for the diagnostics panel.
+  Future<String> deviceTimeZone() async {
+    await _ensureLocalTimezone();
+    return tz.local.name;
+  }
+
+  /// Schedule a one-off notification one minute from now.
+  ///
+  /// Diagnostic: verifies the whole alarm chain (exact alarm, timezone,
+  /// notification permission) the way the daily briefing runs.
+  Future<ScheduleResult> scheduleAlarmTest({
+    required String title,
+    required String body,
+  }) {
+    final when = DateTime.now().add(const Duration(minutes: 1));
+    return scheduleOnce(
+      payload: NotificationPayload(
+        id: NotificationIds.testAlarm,
+        title: title,
+        body: body,
+      ),
+      when: when,
+    );
   }
 
   /// Payload of the notification that launched the app, if any.

@@ -28,13 +28,25 @@ class SpeechService {
   /// Configure language, rate and pitch.
   ///
   /// [languageCode] is a BCP-47 tag such as `en-US` or `zh-CN`.
+  /// [engine] selects a TTS engine by package name (Android only); an empty
+  /// string keeps the system default engine.
   Future<void> configure({
     required String languageCode,
     required double rate,
     required double pitch,
+    String engine = '',
   }) async {
     if (!isAvailable) return;
     try {
+      if (engine.isNotEmpty &&
+          !kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.android) {
+        try {
+          await _tts.setEngine(engine);
+        } catch (e) {
+          debugPrint('tts setEngine($engine) failed: $e');
+        }
+      }
       await _tts.setLanguage(languageCode);
       // flutter_tts expects 0..1 on most platforms; clamp to stay safe.
       await _tts.setSpeechRate(rate.clamp(0.0, 1.0));
@@ -89,6 +101,38 @@ class SpeechService {
     }
     _speaking = false;
     speaking.value = false;
+  }
+
+  /// Installed TTS engines (Android only), empty elsewhere.
+  Future<List<String>> getEngines() async {
+    if (!isAvailable ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return const <String>[];
+    }
+    try {
+      final engines = await _tts.getEngines as List<dynamic>?;
+      return engines?.cast<String>() ?? const <String>[];
+    } catch (e) {
+      debugPrint('tts getEngines failed: $e');
+      return const <String>[];
+    }
+  }
+
+  /// The engine the system currently uses by default (Android only).
+  Future<String> getDefaultEngine() async {
+    if (!isAvailable ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return '';
+    }
+    try {
+      final engine = await _tts.getDefaultEngine as String;
+      return engine;
+    } catch (e) {
+      debugPrint('tts getDefaultEngine failed: $e');
+      return '';
+    }
   }
 
   /// Best-effort language tag for a locale.

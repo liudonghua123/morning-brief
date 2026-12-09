@@ -1,4 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="morning_brief_widget_description">Morning briefing: weather, agenda and leaving-home checklist</string>
+    <string name="wifi_monitor_channel">Home Wi-Fi monitor</string>
+    <string name="wifi_leave_channel">Leaving-home reminders</string>
+    <string name="wifi_monitor_title">Morning Brief</string>
+    <string name="wifi_monitor_text">Watching for home Wi-Fi disconnection</string>
+    <string name="wifi_leave_title">You left home</string>
+    <string name="wifi_leave_text">Disconnected from home Wi-Fi. Check your leaving-home list.</string>
 </resources>

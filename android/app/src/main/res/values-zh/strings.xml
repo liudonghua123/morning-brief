@@ -1,0 +1,9 @@
+<resources>
+    <string name="morning_brief_widget_description">晨间播报：天气、日程与离家清单</string>
+    <string name="wifi_monitor_channel">家里 WiFi 监听</string>
+    <string name="wifi_leave_channel">离家提醒</string>
+    <string name="wifi_monitor_title">晨间播报</string>
+    <string name="wifi_monitor_text">正在监听家里 WiFi 断开</string>
+    <string name="wifi_leave_title">你已离家</string>
+    <string name="wifi_leave_text">已断开家里 WiFi，请检查离家清单。</string>
+</resources>

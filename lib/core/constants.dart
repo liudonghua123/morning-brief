@@ -5,7 +5,7 @@ library;
 const String kAppName = 'Morning Brief';
 
 /// Application version shown in the about dialog.
-const String kAppVersion = '1.1.1';
+const String kAppVersion = '1.1.2';
 
 /// Repository used by the in-app updater.
 const String kGitHubOwner = 'liudonghua123';
@@ -22,6 +22,9 @@ class NotificationIds {
 
   /// Leaving-home reminder notification id.
   static const int leaveHome = 1002;
+
+  /// One-shot alarm test notification id.
+  static const int testAlarm = 1003;
 
   /// Per-schedule reminder base id. Each schedule adds its own offset.
   static const int scheduleBase = 2000;

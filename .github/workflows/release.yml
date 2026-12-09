@@ -252,6 +252,20 @@ jobs:
     needs: [android, web, linux, windows, macos, ios]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          tag = os.environ["GITHUB_REF_NAME"]
+          text = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          m = re.search(rf"## {re.escape(tag)}\s*\n(.*?)(?=\n## |\Z)", text, re.S)
+          body = m.group(1).strip() if m else f"Release {tag}"
+          pathlib.Path("release_notes.md").write_text(body + "\n", encoding="utf-8")
+          print(body)
+          PY
+
       - uses: actions/download-artifact@v4
         with:
           pattern: dist-*
@@ -264,11 +278,4 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-          generate_release_notes: true
-          body: |
-            Cross-platform builds for ${{ github.ref_name }}.
-
-            - **Android** — signed with the default debug key, directly installable.
-            - **iOS** — unsigned `.app` archive for inspection; signing is required to install.
-            - **macOS / Windows / Linux** — portable bundles; unpack and run.
-            - **Web** — unzip and serve from any static host.
+          body_path: release_notes.md

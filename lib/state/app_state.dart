@@ -16,6 +16,7 @@ import '../services/briefing_composer.dart';
 import '../services/home_widget_service.dart';
 import '../services/location_service.dart';
 import '../services/mini_window_service.dart';
+import '../services/native_bridge.dart';
 import '../services/notification_service.dart';
 import '../services/speech_service.dart';
 import '../services/storage_service.dart';
@@ -75,6 +76,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final BriefingComposer _composer;
   final UpdateService _updateService;
   final WifiPresenceService _wifiPresenceService;
+  final NativeBridge _nativeBridge = NativeBridge();
 
   AppSettings _settings;
   List<ScheduleItem> _schedules;
@@ -198,6 +200,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       languageCode: SpeechService.languageTagFor(languageCode),
       rate: _settings.speechRate,
       pitch: _settings.speechPitch,
+      engine: _settings.ttsEngine,
     );
 
     // Refresh weather when the cache is missing or stale.
@@ -228,6 +231,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       homeSsid: _settings.homeWifiSsid,
     );
     unawaited(_wifiPresenceService.start());
+    _syncWifiMonitor();
+  }
+
+  /// Keep the Android foreground monitor in sync with the settings.
+  ///
+  /// The service survives process death, so the departure reminder keeps
+  /// working even when the app itself is killed.
+  void _syncWifiMonitor() {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      if (_settings.leaveReminderEnabled &&
+          _settings.leaveMode == LeaveMode.wifiDisconnect &&
+          _settings.homeWifiSsid.isNotEmpty) {
+        unawaited(
+          _nativeBridge.startWifiMonitor(
+            homeSsid: _settings.homeWifiSsid,
+            vibrate: _settings.vibrationEnabled,
+          ),
+        );
+      } else {
+        unawaited(_nativeBridge.stopWifiMonitor());
+      }
+    }
   }
 
   Future<void> _onWifiLeave() async {
@@ -329,11 +354,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
     if (previous.locale != next.locale ||
         previous.speechRate != next.speechRate ||
-        previous.speechPitch != next.speechPitch) {
+        previous.speechPitch != next.speechPitch ||
+        previous.ttsEngine != next.ttsEngine) {
       await _speechService.configure(
         languageCode: SpeechService.languageTagFor(languageCode),
         rate: next.speechRate,
         pitch: next.speechPitch,
+        engine: next.ttsEngine,
       );
     }
 
@@ -350,7 +377,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         previous.leaveReminderEnabled != next.leaveReminderEnabled ||
         previous.leaveMode != next.leaveMode ||
         previous.leaveMinutesAfterBrief != next.leaveMinutesAfterBrief ||
-        previous.notificationEnabled != next.notificationEnabled) {
+        previous.notificationEnabled != next.notificationEnabled ||
+        previous.vibrationEnabled != next.vibrationEnabled) {
       await _syncNotifications();
     }
 
@@ -493,6 +521,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           body: s.notificationBody(b, _settings.tempUnit),
           payload: 'brief',
         ),
+        enableVibration: _settings.vibrationEnabled,
       );
     }
 
@@ -530,6 +559,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> stopSpeaking() => _speechService.stop();
 
+  /// Installed TTS engines (Android only; empty elsewhere).
+  Future<List<String>> speechEngines() => _speechService.getEngines();
+
+  /// The engine the system uses by default (Android only).
+  Future<String> defaultSpeechEngine() => _speechService.getDefaultEngine();
+
   /// Fire the leaving-home reminder immediately, for testing.
   Future<void> sendLeaveReminder() async {
     final b = briefing;
@@ -541,6 +576,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         body: strings.checklistRemaining(pending.length),
         payload: 'leave',
       ),
+      enableVibration: _settings.vibrationEnabled,
     );
   }
 
@@ -574,6 +610,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         payload: briefPayload,
         hour: _settings.briefHour,
         minute: _settings.briefMinute,
+        enableVibration: _settings.vibrationEnabled,
       );
     } else {
       await _notificationService.scheduleWeekdays(
@@ -581,6 +618,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         hour: _settings.briefHour,
         minute: _settings.briefMinute,
         weekdays: _settings.briefDays,
+        enableVibration: _settings.vibrationEnabled,
       );
     }
 
@@ -603,6 +641,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           minute: leaveMinute,
           channelId: NotificationIds.leaveChannelId,
           channelName: s.leaveHomeTitle,
+          enableVibration: _settings.vibrationEnabled,
         );
       } else {
         await _notificationService.scheduleWeekdays(
@@ -612,6 +651,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           weekdays: _settings.briefDays,
           channelId: NotificationIds.leaveChannelId,
           channelName: s.leaveHomeTitle,
+          enableVibration: _settings.vibrationEnabled,
         );
       }
     } else {
@@ -625,6 +665,49 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (granted) await _syncNotifications();
     notifyListeners();
     return granted;
+  }
+
+  // --- notification diagnostics -------------------------------------------
+
+  /// Snapshot of everything that affects alarm delivery on this device.
+  ///
+  /// Used by the settings screen so the user can see exactly why a briefing
+  /// may not fire instead of guessing.
+  Future<Map<String, Object>> notificationDiagnostics() async {
+    final results = await Future.wait(<Future<dynamic>>[
+      _notificationService.hasPermission(),
+      _notificationService.canScheduleExact(),
+      _notificationService.deviceTimeZone(),
+      _nativeBridge.isIgnoringBatteryOptimizations(),
+      _notificationService.pendingIds(),
+    ]);
+    return <String, Object>{
+      'notificationsEnabled': results[0] as bool,
+      'exactAllowed': results[1] as bool,
+      'timeZone': results[2] as String,
+      'batteryExempt': results[3] as bool,
+      'pendingCount': (results[4] as List<int>).length,
+    };
+  }
+
+  /// Open the system dialog to exempt the app from battery optimizations.
+  Future<bool> requestBatteryExemption() =>
+      _nativeBridge.requestIgnoreBatteryOptimizations();
+
+  /// Ask for exact-alarm access (opens the system alarm settings).
+  Future<bool> requestExactAlarmsPermission() =>
+      _notificationService.requestExactAlarmsPermission();
+
+  /// Schedule a one-shot notification one minute from now, exercising the
+  /// same alarm path as the daily briefing. Returns false on failure.
+  Future<bool> runAlarmTest() async {
+    final s = strings;
+    final result = await _notificationService.scheduleAlarmTest(
+      title: s.alarmTestTitle,
+      body: s.alarmTestBody,
+    );
+    notifyListeners();
+    return result.isOk;
   }
 
   // --- updates -----------------------------------------------------------
