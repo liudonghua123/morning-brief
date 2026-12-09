@@ -1,0 +1,154 @@
+# Morning Brief
+
+> A cross-platform Flutter app that delivers a single morning briefing: today's weather, your agenda, and a leaving-home checklist — on schedule, spoken aloud.
+
+[简体中文](./README.zh_CN.md) | English
+
+## Features
+
+- **Daily morning briefing** — one composed card combining weather, agenda and checklist, delivered at a time you choose on the days you choose.
+- **Weather** — current conditions, hourly and 7-day forecast, apparent temperature, humidity, wind, UV index, air quality, sunrise and sunset. Powered by [Open-Meteo](https://open-meteo.com): free, no API key, no account.
+- **Agenda** — manage schedules in-app with repeat rules (once / daily / weekdays / weekends / custom days), categories, locations, notes and per-item reminders.
+- **Leaving-home checklist** — items can be conditional. "Umbrella" only appears when rain or snow is expected, "Mask" only when air quality is poor, "Warm coat" only when it feels cold.
+- **Derived advice** — rain, snow, temperature extremes, large diurnal swing, wind, air quality, UV, fog and thunderstorms are turned into concrete suggestions.
+- **Speech** — the whole briefing is read aloud with configurable speed and pitch; you choose which sections are spoken.
+- **Notifications** — scheduled local notifications for the briefing, plus a separate leaving-home reminder a configurable time later.
+- **Home screen widget** — Android AppWidget and iOS WidgetKit extension show the briefing without opening the app.
+- **Desktop mini window** — on macOS, Windows and Linux the widget experience becomes a compact always-on-top window.
+- **Appearance** — light / dark / system theme, English and Simplified Chinese, temperature unit, and a configurable navigation position (bottom / left / top).
+
+## Platform support
+
+| Capability | Android | iOS | macOS | Windows | Linux | Web |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Weather, agenda, checklist | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Scheduled notifications | ✔ | ✔ | ✔ | ✔ | ✔ | — |
+| Speech (TTS) | ✔ | ✔ | ✔ | ✔ | — | ✔ |
+| Home screen widget | ✔ | ✔ | — | — | — | — |
+| Mini window | — | — | ✔ | ✔ | ✔ | — |
+| Current location | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+
+**Web limitations.** Browsers cannot schedule future notifications, and permission must be granted through a user gesture. The app therefore falls back to an in-page timer: the briefing fires while the tab is alive. Speech works through the browser's speech synthesis.
+
+**Linux limitations.** `flutter_tts` has no Linux implementation, so speech is disabled there; the briefing is delivered through notifications only.
+
+## Screenshots
+
+Captured from the Web build at 1440 × 1000 with live Open-Meteo data.
+
+| Today — light theme | Today — dark theme |
+| :--- | :--- |
+| ![Today screen, light theme](docs/screenshots/today-desktop.png) | ![Today screen, dark theme](docs/screenshots/today-dark.png) |
+
+| Agenda | Leaving-home checklist |
+| :--- | :--- |
+| ![Agenda screen](docs/screenshots/agenda-desktop.png) | ![Leaving-home checklist screen](docs/screenshots/checklist-desktop.png) |
+
+Settings — theme, language, navigation position, briefing time, reminder and speech options:
+
+![Settings screen](docs/screenshots/settings-dark.png)
+
+## Architecture
+
+```
+lib/
+├── main.dart                    App entry, localization and theme wiring
+├── core/
+│   ├── constants.dart           Notification ids, storage keys, widget ids
+│   ├── platform_capabilities.dart  Per-platform feature flags
+│   └── theme.dart               Color scheme, component themes, accents
+├── l10n/
+│   └── app_strings.dart         Hand-written EN/ZH localization delegate
+├── models/                      Immutable data models with JSON round-trip
+│   ├── app_settings.dart
+│   ├── briefing.dart
+│   ├── checklist_item.dart
+│   ├── schedule_item.dart
+│   └── weather.dart
+├── services/                    I/O and platform integration
+│   ├── advice_engine.dart       Weather → advice + checklist filtering
+│   ├── briefing_composer.dart   Assembles the daily briefing
+│   ├── home_widget_service.dart Android/iOS home screen widget
+│   ├── location_service.dart    Device position
+│   ├── mini_window_service.dart Desktop always-on-top window
+│   ├── notification_service.dart Six-platform local notifications
+│   ├── speech_service.dart      Text-to-speech
+│   ├── storage_service.dart     SharedPreferences persistence
+│   └── weather_service.dart     Open-Meteo forecast, geocoding, air quality
+├── state/
+│   └── app_state.dart           Single ChangeNotifier holding app state
+└── ui/
+    ├── home_shell.dart          Navigation chrome (bottom / left / top)
+    ├── screens/                 Today, agenda, checklist, settings
+    └── widgets/                 Animated background, weather icons, mini card
+```
+
+### Design decisions
+
+- **One `ChangeNotifier`.** The data set is small and every screen needs the same briefing, so a single source of truth is simpler than scattering state across providers.
+- **Pure advice engine.** `AdviceEngine` and `BriefingComposer` have no I/O, which makes them trivially testable and guarantees that the notification, the speech and the on-screen card always agree.
+- **Capability flags over platform checks.** `PlatformCapabilities` is resolved once at startup; UI and services consult flags instead of branching on `Platform.isXxx`.
+- **No code generation.** Localization is a hand-written delegate, so there is no `build_runner` step in the workflow.
+- **No API keys.** Open-Meteo needs no credentials, so the app ships without secret management.
+
+## Getting started
+
+### Requirements
+
+- Flutter 3.50 or later (Dart 3.14+)
+- For Android: Android SDK, JDK 17
+- For iOS/macOS: Xcode
+- For Linux: GTK 3, X11 and Xi development files
+  ```bash
+  sudo apt-get install libgtk-3-dev libx11-dev libxi-dev
+  ```
+
+### Run
+
+```bash
+flutter pub get
+flutter run -d <device>
+```
+
+### Build
+
+```bash
+flutter build apk --release
+flutter build ios --release
+flutter build macos --release
+flutter build windows --release
+flutter build linux --release
+flutter build web --release
+```
+
+### Test and analyze
+
+```bash
+flutter analyze
+flutter test
+```
+
+## Platform setup notes
+
+**iOS widget extension.** `ios/MorningBriefWidget/` contains the WidgetKit extension source, and `Runner.xcodeproj` already registers the `MorningBriefWidget` app-extension target, embeds it in the app, and assigns the `group.com.morningbrief.app` App Group to both targets. Before running on a real device, open `ios/Runner.xcworkspace` in Xcode and enable the **App Groups** capability for both the `Runner` and `MorningBriefWidget` targets (the group ID is prefilled in the entitlements files). The widget is added from the Home Screen widget picker; tapping it deep-links to `morningbrief://brief`.
+
+**Android widget.** Fully wired: provider, layout and manifest entries are in `android/app/src/main`. It appears in the launcher's widget picker as "Morning Brief". The app module compiles against SDK 37 and enables core library desugaring, both required by `flutter_local_notifications` 23.x.
+
+**Gradle distribution.** `android/gradle/wrapper/gradle-wrapper.properties` uses a Tencent Cloud mirror because `services.gradle.org` is unreachable on some networks. Change `distributionUrl` back to the official URL if you prefer the upstream source.
+
+**Notification permissions.** Android 13+ requires `POST_NOTIFICATIONS`; the app requests it from Settings. Android 12+ requires exact-alarm permission for on-the-minute delivery; the app degrades to an inexact alarm if denied.
+
+## Privacy
+
+All schedules and checklist items stay on the device, stored in `SharedPreferences`. The only network requests go to Open-Meteo (forecast, geocoding, air quality) with your chosen coordinates. Location is read only when you explicitly tap "Use current location", and it is never sent anywhere except as latitude/longitude in the weather request.
+
+## Contributing
+
+1. Fork the repository and create a feature branch.
+2. Keep `flutter analyze` clean and `flutter test` green.
+3. Follow the existing structure: models are immutable, services own I/O, widgets stay presentational.
+4. Open a pull request describing the change and the platforms you tested.
+
+## License
+
+[MIT](./LICENSE)
