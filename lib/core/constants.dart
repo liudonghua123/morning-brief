@@ -5,7 +5,7 @@ library;
 const String kAppName = 'Morning Brief';
 
 /// Application version shown in the about dialog.
-const String kAppVersion = '1.0.0';
+const String kAppVersion = '1.1.0';
 
 /// Repository used by the in-app updater.
 const String kGitHubOwner = 'liudonghua123';
