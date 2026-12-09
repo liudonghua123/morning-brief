@@ -128080,7 +128080,7 @@ l(a){return this.a},
 $ibz:1}
 A.aGz.prototype={
 ga9q(){var s=this.r
-return s!=null&&A.bqG(s.gxU(),"1.0.0")>0},
+return s!=null&&A.bqG(s.gxU(),"1.1.0")>0},
 q7(){var s=this.e
 return s==null?null:s.$0()},
 VJ(a){var s,r,q,p,o,n,m,l=this.c,k=A.az(["android",B.a5r,"ios",B.a9v,"macos",B.a34,"windows",B.a9V,"linux",B.a8w,"web",B.a0Q],t.N,t.yp).i(0,l)
@@ -129660,7 +129660,7 @@ l.push(A.eC(!1,a9,a9,a9,!0,a9,a9,a9,!0,a9,B.a_t,a9,a9,a9,a9,b1.gaNN(),!1,a9,a9,a
 o.push(new A.le(m,l,a9))
 o.push(B.e9)
 l=b2.U("settingsAbout")
-m=A.eC(!1,a9,a9,a9,!0,a9,a9,a9,!0,a9,B.a_u,a9,a9,a9,a9,a9,!1,a9,a9,a9,a9,a9,a9,A.W(b2.U("settingsVersion"),a9,a9,a9,a9,a9,a9,a9),a9,A.W("1.0.0",a9,a9,a9,a9,a9,a9,a9),a9)
+m=A.eC(!1,a9,a9,a9,!0,a9,a9,a9,!0,a9,B.a_u,a9,a9,a9,a9,a9,!1,a9,a9,a9,a9,a9,a9,A.W(b2.U("settingsVersion"),a9,a9,a9,a9,a9,a9,a9),a9,A.W("1.1.0",a9,a9,a9,a9,a9,a9,a9),a9)
 k=A.eC(!1,a9,a9,a9,!0,a9,a9,a9,!0,a9,B.ZW,a9,a9,a9,a9,a9,!1,a9,a9,a9,a9,a9,a9,A.W(b2.U("settingsPlatform"),a9,a9,a9,a9,a9,a9,a9),a9,A.W(q.gqW(),a9,a9,a9,a9,a9,a9,a9),a9)
 j=A.eC(!1,a9,a9,a9,!0,a9,a9,a9,!0,a9,B.ZV,a9,a9,a9,a9,a9,!1,a9,a9,a9,a9,a9,a9,A.W(b2.U("settingsWeatherSource"),a9,a9,a9,a9,a9,a9,a9),a9,B.alX,a9)
 g=A.c([],n)
